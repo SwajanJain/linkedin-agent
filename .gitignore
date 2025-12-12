@@ -1,0 +1,9 @@
+# Sensitive files
+.mcp.json
+
+# Environment
+.env
+*.env
+
+# Node
+node_modules/

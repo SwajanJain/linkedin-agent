@@ -1,0 +1,488 @@
+{
+  "name": "LinkedIn AI Content Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                2,
+                4
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "topics",
+              "name": "topics",
+              "type": "string",
+              "value": "AI & Automation, Tech & Startups, Business & Leadership, Marketing & Growth"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-topics",
+      "name": "Set Topic Areas",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"api_key\": \"<YOUR_TAVILY_API_KEY>", \"query\": \"AI tech startup news announcements breaking\", \"search_depth\": \"advanced\", \"max_results\": 8, \"include_answer\": true, \"topic\": \"news\", \"days\": 7}"
+      },
+      "id": "search-news",
+      "name": "Search News (Last 7 Days)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        -150
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"api_key\": \"<YOUR_TAVILY_API_KEY>", \"query\": \"site:reddit.com AI artificial intelligence trending hot discussions\", \"search_depth\": \"advanced\", \"max_results\": 8, \"include_answer\": true, \"days\": 7}"
+      },
+      "id": "search-reddit",
+      "name": "Search Reddit (Last 7 Days)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"api_key\": \"<YOUR_TAVILY_API_KEY>", \"query\": \"site:twitter.com OR site:x.com AI tech startup viral trending\", \"search_depth\": \"advanced\", \"max_results\": 8, \"include_answer\": true, \"days\": 7}"
+      },
+      "id": "search-twitter",
+      "name": "Search Twitter/X (Last 7 Days)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "merge-results",
+      "name": "Merge Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "allResults",
+              "name": "allResults",
+              "type": "string",
+              "value": "={{ JSON.stringify($input.all().map(item => item.json)) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "combine-data",
+      "name": "Combine All Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today's date is: {{ $now.format('dddd, MMMM D, yyyy') }}\n\nHere are search results from the LAST 7 DAYS from NEWS, REDDIT, and TWITTER:\n\n{{ $json.allResults }}\n\nBased on these REAL and RECENT sources, identify the TOP 10 most interesting trending topics.\n\nPrioritize:\n- Topics appearing on MULTIPLE platforms (truly viral)\n- Breaking news from this week\n- Hot Reddit discussions with high engagement\n- Viral Twitter/X conversations\n\nFor each topic:\n1. Topic name\n2. Source (News/Reddit/Twitter)\n3. Why it's trending NOW\n4. Brief summary",
+        "options": {
+          "systemMessage": "You are a trend researcher analyzing FRESH content from the last 7 days. Only select topics with actual recent coverage. Prioritize cross-platform trends."
+        }
+      },
+      "id": "agent-researcher",
+      "name": "AI Agent - Researcher",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "researcher_session",
+        "contextWindowLength": 10
+      },
+      "id": "memory-researcher",
+      "name": "Memory (Researcher)",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1008,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.output }}",
+        "options": {
+          "systemMessage": "Select THE SINGLE BEST topic for LinkedIn. Prefer: cross-platform trends, unique angles, high engagement potential, timeliness. Explain your choice briefly."
+        }
+      },
+      "id": "agent-selector",
+      "name": "AI Agent - Selector",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1344,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "selector_session"
+      },
+      "id": "memory-selector",
+      "name": "Memory (Selector)",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1232,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.output }}",
+        "options": {
+          "systemMessage": "Write an engaging LinkedIn post. Format:\n- HOOK: Attention-grabbing first line\n- BODY: 3-5 short paragraphs with real insights\n- Line breaks for readability\n- 2-3 relevant emojis\n- CTA: Question to drive comments\n- Length: 150-250 words\n- Tone: Professional but conversational"
+        }
+      },
+      "id": "agent-writer",
+      "name": "AI Agent - Writer",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1568,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "writer_session"
+      },
+      "id": "memory-writer",
+      "name": "Memory (Writer)",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1456,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "openai-researcher",
+      "name": "OpenAI Model (Researcher)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        896,
+        208
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "openai-selector",
+      "name": "OpenAI Model (Selector)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        208
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "openai-writer",
+      "name": "OpenAI Model (Writer)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1344,
+        208
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "OpenAi account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Topic Areas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Topic Areas": {
+      "main": [
+        [
+          {
+            "node": "Search News (Last 7 Days)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search Reddit (Last 7 Days)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search Twitter/X (Last 7 Days)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search News (Last 7 Days)": {
+      "main": [
+        [
+          {
+            "node": "Merge Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Reddit (Last 7 Days)": {
+      "main": [
+        [
+          {
+            "node": "Merge Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Search Twitter/X (Last 7 Days)": {
+      "main": [
+        [
+          {
+            "node": "Merge Results",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge Results": {
+      "main": [
+        [
+          {
+            "node": "Combine All Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine All Data": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Researcher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory (Researcher)": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent - Researcher",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Researcher": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Selector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory (Selector)": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent - Selector",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Selector": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory (Writer)": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent - Writer",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model (Researcher)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Researcher",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model (Selector)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Selector",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model (Writer)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Writer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  }
+}
